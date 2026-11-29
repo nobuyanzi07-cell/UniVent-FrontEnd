@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import { useAuth } from "../context/AuthContext.jsx";
 import { useSavedEvents } from "../context/SavedEventsContext.jsx";
 import { useEvent } from "../hooks/useEvent";
 import { deleteEvent } from "../services/eventsApi";
 import { getErrorInfo } from "../services/errorMessages";
+import { canManageEvent } from "../services/permissions";
 
 function formatDate(date, time) {
   if (!date) return "Date to be announced";
@@ -39,7 +41,8 @@ function EventDetails() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { event, loading, error, refetch } = useEvent(id);
-  const { isSaved, toggleSaved } = useSavedEvents();
+  const { user } = useAuth();
+  const { isSaved, toggleSaved, forgetSaved } = useSavedEvents();
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState(null);
@@ -74,13 +77,14 @@ function EventDetails() {
 
   const mapUrl = getMapUrl(event);
   const saved = isSaved(event.id);
+  const canManage = canManageEvent(user, event);
 
   const handleDelete = async () => {
     setDeleting(true);
     setDeleteError(null);
     try {
       await deleteEvent(event.id);
-      if (saved) toggleSaved(event);
+      if (saved) forgetSaved(event.id);
       navigate("/");
     } catch (err) {
       setDeleteError(getErrorInfo(err).message);
@@ -157,17 +161,21 @@ function EventDetails() {
             View on map
           </a>
         )}
-        <Link to={`/events/${event.id}/edit`} className="details-btn ghost">
-          Edit event
-        </Link>
-        {!confirming && (
-          <button
-            type="button"
-            className="details-btn danger"
-            onClick={() => setConfirming(true)}
-          >
-            Delete event
-          </button>
+        {canManage && (
+          <>
+            <Link to={`/events/${event.id}/edit`} className="details-btn ghost">
+              Edit event
+            </Link>
+            {!confirming && (
+              <button
+                type="button"
+                className="details-btn danger"
+                onClick={() => setConfirming(true)}
+              >
+                Delete event
+              </button>
+            )}
+          </>
         )}
       </div>
 
