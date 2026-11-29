@@ -1,8 +1,15 @@
 import { useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { useEvent } from "../hooks/useEvent";
 import { useUniversityClubs } from "../hooks/useUniversityClubs";
 import { useUniversities } from "../hooks/useUniversities";
-import { createEvent, EVENT_FIELD_MAP } from "../services/eventsApi";
+import {
+  createEvent,
+  eventToForm,
+  EVENT_FIELD_MAP,
+  updateEvent,
+} from "../services/eventsApi";
+import { getErrorInfo } from "../services/errorMessages";
 import { mapFieldErrors } from "../services/formErrors";
 import "./CreateEvent.css";
 
@@ -86,9 +93,13 @@ function FieldError({ id, message }) {
   );
 }
 
-function CreateEvent() {
+// One form for both modes: no eventId = create, eventId = edit that event.
+function EventForm({ eventId, initial }) {
   const navigate = useNavigate();
-  const [form, setForm] = useState(initialForm);
+  const editing = eventId != null;
+  const startForm = initial ?? initialForm;
+
+  const [form, setForm] = useState(startForm);
   const [showErrors, setShowErrors] = useState(false);
   const [serverErrors, setServerErrors] = useState({});
   const [formError, setFormError] = useState("");
@@ -144,10 +155,15 @@ function CreateEvent() {
 
     setSaving(true);
     try {
-      const created = await createEvent(form);
-      // Client-side navigation: Browse re-fetches on mount, so the new
-      // event shows up without a full page reload.
-      navigate("/", { state: { createdEvent: created.name } });
+      if (editing) {
+        const updated = await updateEvent(eventId, form);
+        navigate(`/events/${eventId}`, { state: { updatedEvent: updated.name } });
+      } else {
+        const created = await createEvent(form);
+        // Client-side navigation: Browse re-fetches on mount, so the new
+        // event shows up without a full page reload.
+        navigate("/", { state: { createdEvent: created.name } });
+      }
     } catch (error) {
       const fieldErrors = mapFieldErrors(error.fields, EVENT_FIELD_MAP);
       setServerErrors(fieldErrors);
@@ -165,7 +181,7 @@ function CreateEvent() {
   };
 
   const resetForm = () => {
-    setForm(initialForm);
+    setForm(startForm);
     setShowErrors(false);
     setServerErrors({});
     setFormError("");
@@ -198,13 +214,18 @@ function CreateEvent() {
     <section className="create-event-page">
       <div className="create-event-header">
         <div>
-          <p className="eyebrow">Create an event</p>
+          <p className="eyebrow">{editing ? "Edit event" : "Create an event"}</p>
 
-          <h1>Share something happening on campus.</h1>
+          <h1>
+            {editing
+              ? "Update your event."
+              : "Share something happening on campus."}
+          </h1>
 
           <p className="create-event-intro">
-            Add the event details below and use the live preview to see how it
-            will appear to UniVent users.
+            {editing
+              ? "Change the details below and use the live preview to check how the event will appear."
+              : "Add the event details below and use the live preview to see how it will appear to UniVent users."}
           </p>
         </div>
       </div>
@@ -478,7 +499,7 @@ function CreateEvent() {
               className="primary-action form-submit"
               disabled={saving}
             >
-              {saving ? "Saving…" : "Create event"}
+              {saving ? "Saving…" : editing ? "Save changes" : "Create event"}
 
               {!saving && <span aria-hidden="true">→</span>}
             </button>
@@ -553,6 +574,47 @@ function CreateEvent() {
       </div>
     </section>
   );
+}
+
+// Loads the event first, then shows the form already filled in.
+function EditEvent({ id }) {
+  const { event, loading, error, refetch } = useEvent(id);
+
+  if (loading) {
+    return (
+      <p role="status" className="details-status">
+        Loading event...
+      </p>
+    );
+  }
+
+  if (error || !event) {
+    const info = getErrorInfo(error ?? { status: 404 });
+    return (
+      <div role="alert" className="details-error">
+        <h1>{info.title}</h1>
+        <p>{info.message}</p>
+        <div className="details-actions">
+          {info.canRetry && (
+            <button type="button" className="details-btn" onClick={refetch}>
+              Retry
+            </button>
+          )}
+          <Link to="/" className="details-btn ghost">
+            Back to Browse
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  return <EventForm key={event.id} eventId={id} initial={eventToForm(event)} />;
+}
+
+// /create -> empty form. /events/:id/edit -> form for that event.
+function CreateEvent() {
+  const { id } = useParams();
+  return id ? <EditEvent id={id} /> : <EventForm />;
 }
 
 export default CreateEvent;

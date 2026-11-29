@@ -15,6 +15,7 @@ function AppRoutes() {
     <Routes>
       <Route path="/" element={<Browse />} />
       <Route path="/events/:id" element={<EventDetails />} />
+      <Route path="/events/:id/edit" element={<CreateEvent />} />
       <Route path="/clubs" element={<Clubs />} />
       <Route path="/clubs/:id" element={<ClubDetails />} />
       <Route path="/saved" element={<SavedEvents />} />

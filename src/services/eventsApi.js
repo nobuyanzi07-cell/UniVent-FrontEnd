@@ -129,3 +129,33 @@ export async function createEvent(form) {
   });
   return mapApiEvent(data);
 }
+
+
+// ---- Edit Event (KAN-39) ----
+
+// Event (component shape from mapApiEvent) -> Create/Edit form values.
+export function eventToForm(event) {
+  return {
+    name: event.name ?? "",
+    category: event.category ?? "",
+    university: event.universityName ?? "",
+    clubId: event.clubId != null ? String(event.clubId) : "",
+    date: event.startDate ?? "",
+    time: event.startTime ? event.startTime.slice(0, 5) : "",
+    venue: event.venueName ?? "",
+    city: event.city ?? "",
+    price: event.priceMin != null ? String(event.priceMin) : "0",
+    description: event.description ?? "",
+    imageUrl: event.imageUrl ?? "",
+  };
+}
+
+export async function updateEvent(id, form) {
+  if (isMockMode()) return { id, name: form.name.trim() };
+
+  const data = await apiRequest(`/api/events/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    body: toEventPayload(form),
+  });
+  return mapApiEvent(data);
+}
