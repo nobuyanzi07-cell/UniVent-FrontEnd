@@ -2,11 +2,10 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiError } from "../services/apiClient";
 import CreateEvent from "./CreateEvent.jsx";
 
 const createEvent = vi.fn();
-const listClubs = vi.fn();
+const getClubs = vi.fn();
 
 vi.mock("../services/eventsApi", async (importOriginal) => ({
   ...(await importOriginal()),
@@ -20,8 +19,16 @@ vi.mock("../services/universitiesApi", () => ({
 }));
 vi.mock("../services/clubsApi", async (importOriginal) => ({
   ...(await importOriginal()),
-  listClubs: (...args) => listClubs(...args),
+  getClubs: (...args) => getClubs(...args),
 }));
+
+// An error shaped like the ones apiClient throws.
+function apiError(status, fields) {
+  const err = new Error("Please fix the highlighted fields.");
+  err.status = status;
+  err.fields = fields;
+  return err;
+}
 
 function BrowseStub() {
   const { state } = useLocation();
@@ -55,9 +62,9 @@ async function fillValidForm(user) {
 describe("CreateEvent", () => {
   beforeEach(() => {
     createEvent.mockReset();
-    listClubs.mockReset();
-    listClubs.mockResolvedValue([
-      { id: 1, name: "Tech Society", universityId: 3 },
+    getClubs.mockReset();
+    getClubs.mockResolvedValue([
+      { id: 1, name: "Tech Society", university: "Strathmore University" },
     ]);
   });
 
@@ -80,7 +87,7 @@ describe("CreateEvent", () => {
     await user.selectOptions(screen.getByLabelText("University"), "Strathmore University");
 
     expect(await screen.findByRole("option", { name: "Tech Society" })).toBeInTheDocument();
-    expect(listClubs).toHaveBeenCalledWith({ universityId: "3" });
+    expect(getClubs).toHaveBeenCalledWith({ university: "Strathmore University" });
   });
 
   it("shows a saving state, then goes to Browse on success", async () => {
@@ -96,16 +103,13 @@ describe("CreateEvent", () => {
 
     resolve({ id: 9, name: "Hack Night" });
     expect(await screen.findByText("Browse page: Hack Night")).toBeInTheDocument();
-    expect(createEvent.mock.calls[0][0]).toMatchObject({ clubId: "1", universityId: "3", name: "Hack Night" });
+    expect(createEvent.mock.calls[0][0]).toMatchObject({ clubId: "1", university: "Strathmore University", name: "Hack Night" });
   });
 
   it("shows server validation errors next to their fields", async () => {
     const user = userEvent.setup();
     createEvent.mockRejectedValue(
-      new ApiError("Validation failed", {
-        status: 400,
-        fieldErrors: { start_at: "Date must be in the future.", club_id: "Club does not match university." },
-      })
+      apiError(400, { start_at: "Date must be in the future.", club_id: "Club does not match university." })
     );
     renderPage();
 

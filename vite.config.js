@@ -4,10 +4,8 @@ import react from "@vitejs/plugin-react";
 export default defineConfig({
   plugins: [react()],
   server: {
-    // Forward /api requests to the Flask dev server so we avoid CORS locally.
-    proxy: {
-      "/api": "http://localhost:5000",
-    },
+    // Local dev: /api requests go to the Flask server
+    proxy: { "/api": "http://localhost:5000" },
   },
   test: {
     environment: "jsdom",

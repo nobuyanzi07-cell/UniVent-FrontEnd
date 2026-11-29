@@ -1,18 +1,16 @@
-import { useCallback, useEffect, useState } from "react";
-import { listClubs } from "../services/clubsApi";
+import { useState, useEffect, useCallback } from 'react';
+import { getClubs } from '../services/clubsApi';
 
-// Loads clubs for one university id. Pass an empty id to skip loading.
-export function useClubs(universityId) {
+export function useClubs() {
   const [result, setResult] = useState({ key: null, clubs: [], error: null });
   const [reloadCount, setReloadCount] = useState(0);
 
-  const requestKey = `${universityId}|${reloadCount}`;
+  const requestKey = String(reloadCount);
 
   useEffect(() => {
-    if (!universityId) return;
     let cancelled = false;
 
-    listClubs({ universityId })
+    getClubs()
       .then((clubs) => {
         if (!cancelled) setResult({ key: requestKey, clubs, error: null });
       })
@@ -23,16 +21,15 @@ export function useClubs(universityId) {
     return () => {
       cancelled = true;
     };
-  }, [universityId, requestKey]);
+  }, [requestKey]);
 
-  const loading = Boolean(universityId) && result.key !== requestKey;
+  const loading = result.key !== requestKey;
   const refetch = useCallback(() => setReloadCount((c) => c + 1), []);
-  const current = Boolean(universityId) && !loading;
 
   return {
-    clubs: current ? result.clubs : [],
+    clubs: result.clubs,
     loading,
-    error: current ? result.error : null,
+    error: loading ? null : result.error,
     refetch,
   };
 }

@@ -2,30 +2,13 @@
 
 UniVent helps students across Nairobi's universities discover and attend campus events, while clubs can publish and manage them.
 
-Phase 2 replaces the Ticketmaster API with our own Flask REST API and PostgreSQL database, with full CRUD on Clubs and Events. A club belongs to one university and has many events; an event's university must match its club's.
+Phase 2 replaces the Ticketmaster API with our own Flask REST API and PostgreSQL database (in UniVent-BackEnd), with full CRUD on Clubs and Events. A club belongs to one university and has many events; an event's university must match its club's.
 
 ## Getting started
 
-The repo holds both apps: the React frontend at the root and the Flask API in `backend/`.
+The Flask API lives in a separate repo: [UniVent-BackEnd](https://github.com/nobuyanzi07-cell/UniVent-BackEnd). Start it first (see its README); it runs on `http://localhost:5000`.
 
-### 1. Backend (Flask, port 5000)
-
-```bash
-cd backend
-python -m venv .venv
-source .venv/bin/activate          # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
-cp .env.example .env               # then edit .env
-flask --app wsgi db upgrade        # create the tables
-python seed.py                     # universities, clubs and sample events
-flask --app wsgi run --port 5000
-```
-
-Check it: http://localhost:5000/api/health should return `{"status": "ok", "database": "ok"}`.
-
-### 2. Frontend (React + Vite, port 5173)
-
-In a second terminal, from the repo root:
+Then, in this repo:
 
 ```bash
 npm install
@@ -33,26 +16,27 @@ cp .env.example .env
 npm run dev
 ```
 
-Open http://localhost:5173. Vite forwards every `/api/...` request to `http://localhost:5000`, so no CORS setup is needed locally.
+Open http://localhost:5173. Vite forwards every `/api/...` request to `http://localhost:5000`, so no CORS setup is needed locally. To work without the backend, set `VITE_USE_MOCK=true` in `.env`.
 
 Other scripts:
 
 ```bash
 npm run build    # production build in dist/
+npm run preview  # serve the production build
 npm run lint     # ESLint
 npm test         # Vitest
 ```
 
 ## Environment variables
 
-### Frontend (`.env` at the repo root)
+### Frontend (`.env` in this repo)
 
 | Variable | Required | Example | Description |
 | --- | --- | --- | --- |
-| `VITE_API_URL` | Production only | `https://univent-api.onrender.com` | Base URL of the Flask API. Leave empty locally; the Vite proxy handles `/api`. |
-| `VITE_USE_MOCK` | No | `false` | `true` shows built-in mock events instead of calling the API. |
+| `VITE_API_URL` | Production only | `https://univent-api.onrender.com` | API origin. Leave empty locally; the Vite proxy handles `/api`. |
+| `VITE_USE_MOCK` | No | `false` | `true` uses the built-in mock events and clubs instead of the API. |
 
-### Backend (`backend/.env`)
+### Backend (`.env` in UniVent-BackEnd)
 
 | Variable | Required | Example | Description |
 | --- | --- | --- | --- |
@@ -69,43 +53,45 @@ Never commit `.env` files.
 | Path | Page | API calls |
 | --- | --- | --- |
 | `/` | Browse events | `GET /api/events` |
-| `/events/:id` | Event details | `GET /api/events/:id` |
-| `/saved` | Saved events | — |
-| `/create` | Create event | `GET /api/universities`, `GET /api/clubs?university=<id>`, `POST /api/events` |
+| `/events/:id` | Event details | `GET /api/events/:id`, `DELETE /api/events/:id` |
+| `/clubs` | Clubs list | `GET /api/clubs` |
+| `/clubs/:id` | Club details | `GET /api/clubs/:id`, `GET /api/events?club_id=` |
 | `/clubs/new` | Create club | `GET /api/universities`, `POST /api/clubs` |
-| `/clubs/:id/edit` | Edit club | `GET /api/clubs/:id`, `PATCH /api/clubs/:id` |
+| `/clubs/:id/edit` | Edit club | `GET /api/clubs/:id`, `GET /api/universities`, `PATCH /api/clubs/:id` |
+| `/create` | Create event | `GET /api/universities`, `GET /api/clubs?university=`, `POST /api/events` |
+| `/saved` | Saved events | — |
 | `/auth` | Log in | — |
 | `/auth?mode=signup` | Sign up | — |
 
 ## API endpoints
 
-Full request/response examples: [`docs/API.md`](docs/API.md).
+Full request and response details are in the backend repo's `docs/API.md`.
 
 | Method | Endpoint | Success | Errors |
 | --- | --- | --- | --- |
 | GET | `/api/health` | 200 | 503 |
 | GET | `/api/universities` | 200 list | — |
-| GET | `/api/clubs?university=<id>` | 200 list | — |
+| GET | `/api/clubs?university=` | 200 list | — |
 | GET | `/api/clubs/<id>` | 200 club | 404 |
 | POST | `/api/clubs` | 201 club | 400 |
 | PATCH | `/api/clubs/<id>` | 200 club | 400, 404 |
 | DELETE | `/api/clubs/<id>` | 204 | 404, 409 |
-| GET | `/api/events?q=` | 200 list | — |
+| GET | `/api/events?q=&university=&club_id=` | 200 list | — |
 | GET | `/api/events/<id>` | 200 event | 404 |
 | POST | `/api/events` | 201 event | 400 |
 | PATCH | `/api/events/<id>` | 200 event | 400, 404 |
 | DELETE | `/api/events/<id>` | 204 | 404 |
 
-Errors always look like `{"error": {"status": 400, "message": "...", "fields": {"title": "Title is required"}}}`. The forms show each `fields` message next to its input.
+`?university=` takes a university name or id. Errors look like `{"error": {"status": 400, "message": "...", "fields": {"name": "Name is required."}}}`; the forms show each `fields` message next to its input.
 
 ## Project structure
 
 ```text
 src/
   Components/       # Shared UI components
-  Pages/            # Route pages (CreateEvent, ClubForm, Browse, ...)
+  Pages/            # Route pages (Browse, Clubs, CreateEvent, ClubForm, ...)
   context/          # Saved events provider
-  hooks/            # Data hooks (useEvents, useEvent, useClubs, useUniversities)
+  hooks/            # Data hooks (events, clubs, universities)
   routing/          # React Router route definitions
   services/         # API client, events/clubs/universities API, mock data
   test/             # Test setup
@@ -113,8 +99,6 @@ src/
   main.jsx          # React entry point
   styles.css        # Global styles
 
-backend/            # Flask API (see backend/README.md)
-docs/API.md         # API reference
 index.html          # Vite HTML entry
 vite.config.js      # Vite config, /api dev proxy, test config
 vercel.json         # SPA rewrites for deployment

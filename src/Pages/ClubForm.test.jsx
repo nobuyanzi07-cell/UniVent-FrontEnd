@@ -2,16 +2,15 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiError } from "../services/apiClient";
 import ClubForm from "./ClubForm.jsx";
 
-const api = { createClub: vi.fn(), updateClub: vi.fn(), getClub: vi.fn() };
+const api = { createClub: vi.fn(), updateClub: vi.fn(), getClubById: vi.fn() };
 
 vi.mock("../services/clubsApi", async (importOriginal) => ({
   ...(await importOriginal()),
   createClub: (...a) => api.createClub(...a),
   updateClub: (...a) => api.updateClub(...a),
-  getClub: (...a) => api.getClub(...a),
+  getClubById: (...a) => api.getClubById(...a),
 }));
 
 vi.mock("../services/universitiesApi", () => ({
@@ -20,6 +19,14 @@ vi.mock("../services/universitiesApi", () => ({
     { id: 3, name: "Strathmore University", shortName: "SU" },
   ],
 }));
+
+// An error shaped like the ones apiClient throws.
+function apiError(status, fields) {
+  const err = new Error("Please fix the highlighted fields.");
+  err.status = status;
+  err.fields = fields;
+  return err;
+}
 
 function renderAt(path) {
   return render(
@@ -35,8 +42,7 @@ function renderAt(path) {
 const club = {
   id: 3,
   name: "Chess Club",
-  universityId: 2,
-  universityName: "Kenyatta University",
+  university: "Kenyatta University",
   description: "We play chess.",
   contactEmail: "",
   logoUrl: "",
@@ -59,7 +65,7 @@ describe("ClubForm", () => {
   it("POSTs a new club and opens its edit page", async () => {
     const user = userEvent.setup();
     api.createClub.mockResolvedValue(club);
-    api.getClub.mockResolvedValue(club);
+    api.getClubById.mockResolvedValue(club);
     renderAt("/clubs/new");
 
     await user.type(screen.getByLabelText("Club name *"), "Chess Club");
@@ -69,18 +75,15 @@ describe("ClubForm", () => {
     await user.click(screen.getByRole("button", { name: "Create club" }));
 
     expect(await screen.findByText('"Chess Club" was created.')).toBeInTheDocument();
-    expect(api.getClub).toHaveBeenCalledWith("3");
+    expect(api.getClubById).toHaveBeenCalledWith("3");
     expect(screen.getByRole("button", { name: "Save changes" })).toBeInTheDocument();
   });
 
   it("loads the club and shows 400 field errors from PATCH", async () => {
     const user = userEvent.setup();
-    api.getClub.mockResolvedValue(club);
+    api.getClubById.mockResolvedValue(club);
     api.updateClub.mockRejectedValue(
-      new ApiError("Validation failed", {
-        status: 400,
-        fieldErrors: { name: "A club with this name already exists." },
-      })
+      apiError(400, { name: "A club with this name already exists." })
     );
     renderAt("/clubs/3/edit");
 
@@ -88,7 +91,7 @@ describe("ClubForm", () => {
     expect(await screen.findByDisplayValue("Kenyatta University")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Save changes" }));
 
-    expect(api.updateClub).toHaveBeenCalledWith("3", expect.objectContaining({ name: "Chess Club", universityId: "2" }));
+    expect(api.updateClub).toHaveBeenCalledWith("3", expect.objectContaining({ name: "Chess Club", university: "Kenyatta University" }));
     expect(await screen.findByText("A club with this name already exists.")).toBeInTheDocument();
     expect(screen.getByLabelText("Club name *")).toHaveAttribute("aria-invalid", "true");
   });

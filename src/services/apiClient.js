@@ -1,72 +1,74 @@
-// Small fetch wrapper for the UniVent Flask API.
-// In development, Vite proxies /api to the Flask server (see vite.config.js),
-// so VITE_API_URL can stay empty. In production set it to the deployed API URL.
-const API_URL = (import.meta.env.VITE_API_URL ?? "").replace(/\/$/, "");
+// Thin wrapper around fetch for the UniVent Flask API (see docs/API.md).
+//
+// VITE_API_URL  API origin for production, e.g. https://univent-api.onrender.com
+//               Leave empty locally: requests go to /api and Vite proxies them.
+// VITE_USE_MOCK "true" uses the built-in mock events instead of the API.
 
-export class ApiError extends Error {
-  constructor(message, { status, fieldErrors = {} } = {}) {
-    super(message);
-    this.name = "ApiError";
-    this.status = status;
-    this.fieldErrors = fieldErrors;
-  }
+export function isMockMode() {
+  return import.meta.env.VITE_USE_MOCK === 'true';
 }
 
-// The UniVent API sends every error as
-//   { "error": { "status": 400, "message": "...", "fields": { "title": "Title is required" } } }
-// (see backend/app/errors.py). We also accept a flat { "errors": {...} } shape just in case.
-function readErrorBody(body) {
-  if (!body || typeof body !== "object") return { message: null, fieldErrors: {} };
-
-  const err = body.error && typeof body.error === "object" ? body.error : body;
-  const raw = err.fields ?? err.errors ?? body.errors ?? {};
-
-  const fieldErrors = {};
-  if (raw && typeof raw === "object" && !Array.isArray(raw)) {
-    for (const [field, value] of Object.entries(raw)) {
-      fieldErrors[field] = Array.isArray(value) ? value.join(" ") : String(value);
-    }
-  }
-
-  const message =
-    typeof err.message === "string"
-      ? err.message
-      : typeof body.error === "string"
-      ? body.error
-      : null;
-
-  return { message, fieldErrors };
-}
-
-export async function apiRequest(path, { method = "GET", body, params } = {}) {
-  const url = new URL(`${API_URL}${path}`, window.location.origin);
-  Object.entries(params ?? {}).forEach(([key, value]) => {
-    if (value !== undefined && value !== null && value !== "") {
-      url.searchParams.set(key, value);
+function buildUrl(path, params = {}) {
+  const base = (import.meta.env.VITE_API_URL ?? '').replace(/\/+$/, '');
+  const query = new URLSearchParams();
+  Object.entries(params).forEach(([key, value]) => {
+    if (value !== undefined && value !== null && value !== '') {
+      query.set(key, value);
     }
   });
+  const qs = query.toString();
+  return `${base}${path}${qs ? `?${qs}` : ''}`;
+}
 
+// Error bodies from the API:
+//   400  { "errors": { "name": "Name is required." } }
+//   else { "error": "Club not found." }
+//   or   { "error": { "status": 400, "message": "...", "fields": { ... } } }
+// Thrown errors carry .status (read by getErrorInfo), .message and .fields.
+function toError(res, data) {
+  const err = new Error('Request failed');
+  err.status = res.status;
+  err.fields = {};
+
+  if (data && typeof data === 'object') {
+    if (data.errors && typeof data.errors === 'object') err.fields = data.errors;
+    if (typeof data.error === 'string') {
+      err.message = data.error;
+    } else if (data.error && typeof data.error === 'object') {
+      err.message = data.error.message ?? err.message;
+      err.fields = data.error.fields ?? err.fields;
+    }
+  }
+  if (res.status === 400 && err.message === 'Request failed') {
+    err.message = 'Please fix the highlighted fields.';
+  }
+  return err;
+}
+
+export async function apiRequest(path, { method = 'GET', params, body } = {}) {
   let res;
   try {
-    res = await fetch(url, {
+    res = await fetch(buildUrl(path, params), {
       method,
-      headers: body ? { "Content-Type": "application/json" } : undefined,
+      headers: body ? { 'Content-Type': 'application/json' } : undefined,
       body: body ? JSON.stringify(body) : undefined,
     });
   } catch {
-    throw new ApiError("We could not reach the server.", { status: 0 });
+    const err = new Error('Network error');
+    err.status = 0;
+    err.fields = {};
+    throw err;
   }
 
-  // 204 No Content (e.g. DELETE) has no body.
-  const data = res.status === 204 ? null : await res.json().catch(() => null);
+  if (res.status === 204) return null;
 
-  if (!res.ok) {
-    const { message, fieldErrors } = readErrorBody(data);
-    throw new ApiError(message ?? `Request failed (${res.status}).`, {
-      status: res.status,
-      fieldErrors,
-    });
+  let data;
+  try {
+    data = await res.json();
+  } catch {
+    data = null;
   }
 
+  if (!res.ok) throw toError(res, data);
   return data;
 }

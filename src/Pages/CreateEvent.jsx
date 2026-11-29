@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { useClubs } from "../hooks/useClubs";
+import { useUniversityClubs } from "../hooks/useUniversityClubs";
 import { useUniversities } from "../hooks/useUniversities";
 import { createEvent, EVENT_FIELD_MAP } from "../services/eventsApi";
 import { mapFieldErrors } from "../services/formErrors";
@@ -9,7 +9,7 @@ import "./CreateEvent.css";
 const initialForm = {
   name: "",
   category: "",
-  universityId: "",
+  university: "",
   clubId: "",
   date: "",
   time: "",
@@ -63,7 +63,7 @@ function validate(form) {
 
   if (!form.name.trim()) errors.name = "Event name is required.";
   if (!form.category) errors.category = "Choose a category.";
-  if (!form.universityId) errors.universityId = "Choose a university.";
+  if (!form.university) errors.university = "Choose a university.";
   if (!form.clubId) errors.clubId = "Choose the club hosting this event.";
   if (!form.date) errors.date = "Choose an event date.";
   if (!form.venue.trim()) errors.venue = "Venue is required.";
@@ -106,7 +106,7 @@ function CreateEvent() {
     loading: clubsLoading,
     error: clubsError,
     refetch: refetchClubs,
-  } = useClubs(form.universityId);
+  } = useUniversityClubs(form.university);
 
   const clientErrors = useMemo(() => validate(form), [form]);
 
@@ -120,17 +120,17 @@ function CreateEvent() {
       ...previous,
       [name]: value,
       // A club belongs to one university, so changing university clears the club.
-      ...(name === "universityId" ? { clubId: "" } : {}),
+      ...(name === "university" ? { clubId: "" } : {}),
     }));
 
     // Editing a field clears the server's error for it.
     setServerErrors((previous) => {
-      if (!previous[name] && !(name === "universityId" && previous.clubId)) {
+      if (!previous[name] && !(name === "university" && previous.clubId)) {
         return previous;
       }
       const next = { ...previous };
       delete next[name];
-      if (name === "universityId") delete next.clubId;
+      if (name === "university") delete next.clubId;
       return next;
     });
   };
@@ -149,7 +149,7 @@ function CreateEvent() {
       // event shows up without a full page reload.
       navigate("/", { state: { createdEvent: created.name } });
     } catch (error) {
-      const fieldErrors = mapFieldErrors(error.fieldErrors, EVENT_FIELD_MAP);
+      const fieldErrors = mapFieldErrors(error.fields, EVENT_FIELD_MAP);
       setServerErrors(fieldErrors);
 
       if (error.status === 0) {
@@ -183,13 +183,13 @@ function CreateEvent() {
 
   const selectedClub = clubs.find((club) => String(club.id) === form.clubId);
   const selectedUniversity = universities.find(
-    (university) => String(university.id) === form.universityId
+    (university) => university.name === form.university
   );
 
   const priceLabel = Number(form.price) > 0 ? `KES ${form.price}` : "Free";
 
   let clubPlaceholder = "Select a club";
-  if (!form.universityId) clubPlaceholder = "Choose a university first";
+  if (!form.university) clubPlaceholder = "Choose a university first";
   else if (clubsLoading) clubPlaceholder = "Loading clubs…";
   else if (clubsError) clubPlaceholder = "Could not load clubs";
   else if (clubs.length === 0) clubPlaceholder = "No clubs at this university yet";
@@ -306,7 +306,7 @@ function CreateEvent() {
                   <label htmlFor="event-university">University</label>
 
                   <select
-                    {...fieldProps("universityId", "event-university")}
+                    {...fieldProps("university", "event-university")}
                     disabled={universitiesLoading || universities.length === 0}
                   >
                     <option value="">
@@ -318,7 +318,7 @@ function CreateEvent() {
                     </option>
 
                     {universities.map((university) => (
-                      <option key={university.id} value={String(university.id)}>
+                      <option key={university.id} value={university.name}>
                         {university.name}
                       </option>
                     ))}
@@ -326,7 +326,7 @@ function CreateEvent() {
 
                   <FieldError
                     id="event-university-error"
-                    message={errors.universityId}
+                    message={errors.university}
                   />
 
                   {universitiesError && (
@@ -345,7 +345,7 @@ function CreateEvent() {
 
                   <select
                     {...fieldProps("clubId", "event-club")}
-                    disabled={!form.universityId || clubsLoading || clubs.length === 0}
+                    disabled={!form.university || clubsLoading || clubs.length === 0}
                   >
                     <option value="">{clubPlaceholder}</option>
 
@@ -368,7 +368,7 @@ function CreateEvent() {
                     </button>
                   )}
 
-                  {form.universityId &&
+                  {form.university &&
                     !clubsLoading &&
                     !clubsError &&
                     clubs.length === 0 && (

@@ -1,12 +1,12 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import ErrorMessage from "../Components/ErrorMessage.jsx";
 import Loader from "../Components/Loader.jsx";
+import { useClub } from "../hooks/useClub";
 import { useUniversities } from "../hooks/useUniversities";
 import {
   CLUB_FIELD_MAP,
   createClub,
-  getClub,
   updateClub,
 } from "../services/clubsApi";
 import { mapFieldErrors } from "../services/formErrors";
@@ -14,7 +14,7 @@ import "./CreateEvent.css";
 
 const emptyClub = {
   name: "",
-  universityId: "",
+  university: "",
   description: "",
   contactEmail: "",
   logoUrl: "",
@@ -24,7 +24,7 @@ const emptyClub = {
 function toFormValues(club) {
   return {
     name: club.name ?? "",
-    universityId: club.universityId ? String(club.universityId) : "",
+    university: club.university ?? "",
     description: club.description ?? "",
     contactEmail: club.contactEmail ?? "",
     logoUrl: club.logoUrl ?? "",
@@ -38,10 +38,10 @@ function validate(form) {
   const errors = {};
 
   if (!form.name.trim()) errors.name = "Club name is required.";
-  else if (form.name.trim().length > 120) {
-    errors.name = "Club name must be 120 characters or fewer.";
+  else if (form.name.trim().length > 100) {
+    errors.name = "Club name must be 100 characters or fewer.";
   }
-  if (!form.universityId) errors.universityId = "Choose a university.";
+  if (!form.university) errors.university = "Choose a university.";
   if (!form.description.trim()) errors.description = "Add a short description.";
   if (form.contactEmail.trim() && !EMAIL_PATTERN.test(form.contactEmail.trim())) {
     errors.contactEmail = "Enter a valid email address.";
@@ -60,40 +60,6 @@ function FieldError({ id, message }) {
       {message}
     </span>
   );
-}
-
-// Loads one club for the edit page (same pattern as useEvent).
-function useClub(id) {
-  const [result, setResult] = useState({ key: null, club: null, error: null });
-  const [reloadCount, setReloadCount] = useState(0);
-  const requestKey = `${id}|${reloadCount}`;
-
-  useEffect(() => {
-    if (!id) return;
-    let cancelled = false;
-
-    getClub(id)
-      .then((club) => {
-        if (!cancelled) setResult({ key: requestKey, club, error: null });
-      })
-      .catch((error) => {
-        if (!cancelled) setResult({ key: requestKey, club: null, error });
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [id, requestKey]);
-
-  const loading = Boolean(id) && result.key !== requestKey;
-  const refetch = useCallback(() => setReloadCount((c) => c + 1), []);
-
-  return {
-    club: loading ? null : result.club,
-    loading,
-    error: loading ? null : result.error,
-    refetch,
-  };
 }
 
 // The form itself. `initialValues` is the club being edited (or emptyClub).
@@ -155,7 +121,7 @@ function ClubFormFields({ clubId, initialValues, successMessage }) {
       }
     } catch (error) {
       // 400: show each server error next to its field.
-      const fieldErrors = mapFieldErrors(error.fieldErrors, CLUB_FIELD_MAP);
+      const fieldErrors = mapFieldErrors(error.fields, CLUB_FIELD_MAP);
       setServerErrors(fieldErrors);
 
       if (error.status === 0) {
@@ -207,7 +173,7 @@ function ClubFormFields({ clubId, initialValues, successMessage }) {
           <div className="form-field form-field-full">
             <label htmlFor="club-university">University *</label>
             <select
-              {...fieldProps("universityId", "club-university")}
+              {...fieldProps("university", "club-university")}
               disabled={universitiesLoading || universities.length === 0}
             >
               <option value="">
@@ -218,12 +184,12 @@ function ClubFormFields({ clubId, initialValues, successMessage }) {
                   : "Select a university"}
               </option>
               {universities.map((university) => (
-                <option key={university.id} value={String(university.id)}>
+                <option key={university.id} value={university.name}>
                   {university.name}
                 </option>
               ))}
             </select>
-            <FieldError id="club-university-error" message={errors.universityId} />
+            <FieldError id="club-university-error" message={errors.university} />
             {universitiesError && (
               <button
                 type="button"
