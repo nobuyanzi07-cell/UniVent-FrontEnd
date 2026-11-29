@@ -3,18 +3,19 @@ import { getEventById, mapApiEvent, searchEvents } from "./eventsApi";
 
 const apiEvent = {
   id: 7,
-  name: "Hack Night",
-  category: "Technology",
+  title: "Hack Night",
+  category: "Tech",
   description: "Build something in one evening.",
-  start_date: "2026-12-20",
-  start_time: "18:00",
+  start_at: "2026-12-20T18:00:00Z",
   venue: "Main Auditorium",
   city: "Nairobi",
-  price: 0,
+  price_kes: 0,
+  capacity: 150,
   image_url: null,
-  university: "Strathmore University",
   club_id: 1,
-  club: { id: 1, name: "Strathmore Tech Society" },
+  university_id: 2,
+  club: { id: 1, name: "Strathmore Tech Society", logo_url: null },
+  university: { id: 2, name: "Strathmore University", short_name: "SU" },
   created_at: "2026-11-26T09:00:00Z",
 };
 
@@ -44,19 +45,23 @@ describe("mapApiEvent", () => {
       priceMin: 0,
       priceMax: 0,
       currency: "KES",
-      category: "Technology",
+      capacity: 150,
+      category: "Tech",
       clubId: 1,
       clubName: "Strathmore Tech Society",
+      universityId: 2,
       universityName: "Strathmore University",
     });
   });
 
-  it("handles a missing time and price", () => {
-    const e = mapApiEvent({ id: 1, name: "Bare", start_date: "2026-12-20" });
+  it("handles a missing start and price", () => {
+    const e = mapApiEvent({ id: 1, title: "Bare" });
+    expect(e.startDate).toBeNull();
     expect(e.startTime).toBeNull();
     expect(e.priceMin).toBeNull();
     expect(e.currency).toBeNull();
     expect(e.description).toBe("");
+    expect(e.universityName).toBeNull();
   });
 });
 
@@ -97,11 +102,11 @@ describe("API mode", () => {
   });
 
   it("puts 400 field errors on err.fields", async () => {
-    mockFetch(400, { errors: { name: "Name is required." } });
+    mockFetch(400, { errors: { title: "Title is required." } });
 
     await expect(searchEvents()).rejects.toMatchObject({
       status: 400,
-      fields: { name: "Name is required." },
+      fields: { title: "Title is required." },
     });
   });
 

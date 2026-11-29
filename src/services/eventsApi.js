@@ -2,24 +2,33 @@ import { apiRequest, isMockMode } from './apiClient';
 import { mockClubEventIds } from './mockClubs';
 import { mockEvents } from './mockEvents';
 
-// "18:00" -> "18:00:00" so every event has the same time format
-function normalizeTime(time) {
-  if (!time) return null;
-  return time.length === 5 ? `${time}:00` : time;
+// API start_at "2026-12-05T18:00:00Z" -> date "2026-12-05", time "18:00:00".
+// The server stores the local (Nairobi) wall-clock time and only appends "Z",
+// so we read the text as it is instead of converting time zones.
+function splitStart(startAt) {
+  if (typeof startAt !== 'string' || startAt.length < 10) {
+    return { startDate: null, startTime: null };
+  }
+  const time = startAt.length >= 16 ? startAt.slice(11, 16) : null;
+  return {
+    startDate: startAt.slice(0, 10),
+    startTime: time ? `${time}:00` : null,
+  };
 }
 
-// API event (name, start_date, venue, price, ...) -> the shape the
-// components already use (name, startDate, venueName, priceMin, ...).
+// API event (title, start_at, price_kes, ...) -> the shape the components
+// already use (name, startDate, venueName, priceMin, ...).
 export function mapApiEvent(e) {
-  const price = e.price ?? null;
+  const price = e.price_kes ?? null;
+  const { startDate, startTime } = splitStart(e.start_at);
 
   return {
     id: e.id,
-    name: e.name,
+    name: e.title ?? '',
     description: e.description ?? '',
     imageUrl: e.image_url ?? null,
-    startDate: e.start_date ?? null,
-    startTime: normalizeTime(e.start_time),
+    startDate,
+    startTime,
     venueName: e.venue ?? '',
     city: e.city ?? '',
     country: 'Kenya',
@@ -28,11 +37,13 @@ export function mapApiEvent(e) {
     priceMin: price,
     priceMax: price,
     currency: price == null ? null : 'KES',
+    capacity: e.capacity ?? null,
     category: e.category ?? null,
     ticketUrl: null,
     clubId: e.club_id ?? e.club?.id ?? null,
     clubName: e.club?.name ?? null,
-    universityName: e.university ?? null,
+    universityId: e.university_id ?? e.university?.id ?? null,
+    universityName: e.university?.name ?? null,
   };
 }
 
@@ -76,7 +87,6 @@ export async function getEventById(id) {
   const data = await apiRequest(`/api/events/${encodeURIComponent(id)}`);
   return mapApiEvent(data);
 }
-
 
 export async function deleteEvent(id) {
   if (isMockMode()) return;
