@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import ClubCard from "../Components/ClubCard.jsx";
 import ErrorMessage from "../Components/ErrorMessage.jsx";
 import Loader from "../Components/Loader.jsx";
@@ -24,6 +25,9 @@ function Clubs() {
         <p className="eyebrow">Clubs</p>
         <h1>Find your club</h1>
         <p>Student clubs and campus offices across Nairobi’s universities.</p>
+        <Link className="primary-action" to="/clubs/new">
+          New club <span aria-hidden="true">+</span>
+        </Link>
       </header>
 
       <div className="filters">
