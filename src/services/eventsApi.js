@@ -92,3 +92,40 @@ export async function deleteEvent(id) {
   if (isMockMode()) return;
   await apiRequest(`/api/events/${encodeURIComponent(id)}`, { method: 'DELETE' });
 }
+
+// ---- Create Event form (P2-08) ----
+
+// Create Event form values -> request body (Event fields in the API).
+export function toEventPayload(form) {
+  return {
+    title: form.name.trim(),
+    category: form.category,
+    description: form.description.trim() || null,
+    // One datetime; midnight if no time was picked.
+    start_at: `${form.date}T${form.time || '00:00'}`,
+    venue: form.venue.trim(),
+    city: form.city.trim(),
+    price_kes: form.price === '' ? 0 : Number(form.price),
+    image_url: form.imageUrl.trim() || null,
+    club_id: form.clubId ? Number(form.clubId) : null,
+    university: form.university,
+  };
+}
+
+// API field name -> Create Event form field name, used to place 400 errors.
+export const EVENT_FIELD_MAP = {
+  title: 'name',
+  start_at: 'date',
+  price_kes: 'price',
+  image_url: 'imageUrl',
+  club_id: 'clubId',
+  university_id: 'university',
+};
+
+export async function createEvent(form) {
+  const data = await apiRequest('/api/events', {
+    method: 'POST',
+    body: toEventPayload(form),
+  });
+  return mapApiEvent(data);
+}
