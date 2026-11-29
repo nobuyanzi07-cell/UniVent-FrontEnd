@@ -157,6 +157,9 @@ function EventDetails() {
             View on map
           </a>
         )}
+        <Link to={`/events/${event.id}/edit`} className="details-btn ghost">
+          Edit event
+        </Link>
         {!confirming && (
           <button
             type="button"
