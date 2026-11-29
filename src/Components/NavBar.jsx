@@ -1,7 +1,10 @@
-import { Link, NavLink, useLocation } from "react-router-dom";
+import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
+import { useAuth } from "../context/AuthContext.jsx";
 
 function NavBar() {
   const { pathname } = useLocation();
+  const navigate = useNavigate();
+  const { user, logout } = useAuth();
 
   const handleBrowse = (e) => {
     if (pathname === "/") {
@@ -11,6 +14,11 @@ function NavBar() {
         .getElementById("get-started")
         ?.scrollIntoView({ behavior: "smooth" });
     }
+  };
+
+  const handleLogout = () => {
+    logout();
+    navigate("/");
   };
 
   return (
@@ -28,9 +36,18 @@ function NavBar() {
         <NavLink to="/clubs">Clubs</NavLink>
         <NavLink to="/saved">Saved</NavLink>
         <NavLink to="/create">Create</NavLink>
-        <Link className="nav-action" to="/auth">
-          Log in
-        </Link>
+        {user ? (
+          <>
+            <span className="nav-user">{user.name}</span>
+            <button type="button" className="nav-action" onClick={handleLogout}>
+              Log out
+            </button>
+          </>
+        ) : (
+          <Link className="nav-action" to="/auth">
+            Log in
+          </Link>
+        )}
       </nav>
     </header>
   );

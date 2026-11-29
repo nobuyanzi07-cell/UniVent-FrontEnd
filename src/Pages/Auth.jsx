@@ -16,10 +16,6 @@ export default function Auth() {
 
       {isLogin ? <LoginForm /> : <SignupForm />}
 
-      <p className="auth-note">
-        Accounts aren’t live yet, so this form is a preview.
-      </p>
-
       <p className="auth-switch">
         {isLogin ? (
           <>
