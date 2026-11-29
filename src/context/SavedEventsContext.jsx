@@ -1,40 +1,83 @@
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+import { getSavedEvents, saveEvent, unsaveEvent } from "../services/savedApi.js";
+import { useAuth } from "./AuthContext.jsx";
 
 const SavedEventsContext = createContext(null);
-const STORAGE_KEY = "savedEvents";
 
-function loadSaved() {
-  try {
-    const stored = window.localStorage.getItem(STORAGE_KEY);
-    return stored ? JSON.parse(stored) : [];
-  } catch (error) {
-    console.error("Failed to read saved events:", error);
-    return [];
-  }
-}
+const sameId = (a, b) => String(a) === String(b);
 
+// Saved events belong to the logged-in user and live on the server.
 export function SavedEventsProvider({ children }) {
-  const [saved, setSaved] = useState(loadSaved);
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const userId = user?.id ?? null;
+
+  // Remember whose list this is, so one person's saves never show for another.
+  const [store, setStore] = useState({ userId: null, events: [] });
+  const saved = userId !== null && store.userId === userId ? store.events : [];
 
   useEffect(() => {
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
-    } catch (error) {
-      console.error("Failed to save events:", error);
-    }
-  }, [saved]);
+    if (userId === null) return undefined;
+    let cancelled = false;
+    getSavedEvents()
+      .then((events) => {
+        if (!cancelled) setStore({ userId, events });
+      })
+      .catch(() => {
+        // Keep whatever we have; the next page load tries again.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [userId]);
 
-  const isSaved = (id) => saved.some((e) => String(e.id) === String(id));
+  const isSaved = useCallback((id) => saved.some((e) => sameId(e.id, id)), [saved]);
 
-  const toggleSaved = (event) =>
-    setSaved((prev) =>
-      prev.some((e) => String(e.id) === String(event.id))
-        ? prev.filter((e) => String(e.id) !== String(event.id))
-        : [...prev, event]
-    );
+  const updateList = useCallback(
+    (change) =>
+      setStore((prev) => ({
+        userId,
+        events: change(prev.userId === userId ? prev.events : []),
+      })),
+    [userId]
+  );
+
+  const toggleSaved = useCallback(
+    async (event) => {
+      if (userId === null) {
+        navigate("/auth", { state: { from: location.pathname } });
+        return;
+      }
+      const already = saved.some((e) => sameId(e.id, event.id));
+      const add = (list) => (list.some((e) => sameId(e.id, event.id)) ? list : [...list, event]);
+      const remove = (list) => list.filter((e) => !sameId(e.id, event.id));
+
+      updateList(already ? remove : add); // update the screen first
+      try {
+        if (already) await unsaveEvent(event.id);
+        else await saveEvent(event.id);
+      } catch {
+        updateList(already ? add : remove); // the server said no: undo
+      }
+    },
+    [userId, saved, updateList, navigate, location.pathname]
+  );
+
+  // For when the event itself was deleted: just drop it from the screen.
+  const forgetSaved = useCallback(
+    (id) => updateList((list) => list.filter((e) => !sameId(e.id, id))),
+    [updateList]
+  );
+
+  const value = useMemo(
+    () => ({ saved, isSaved, toggleSaved, forgetSaved }),
+    [saved, isSaved, toggleSaved, forgetSaved]
+  );
 
   return (
-    <SavedEventsContext.Provider value={{ saved, isSaved, toggleSaved }}>
+    <SavedEventsContext.Provider value={value}>
       {children}
     </SavedEventsContext.Provider>
   );

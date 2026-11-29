@@ -2,12 +2,15 @@ import { Link, useParams } from "react-router-dom";
 import ErrorMessage from "../Components/ErrorMessage.jsx";
 import EventList from "../Components/EventList.jsx";
 import Loader from "../Components/Loader.jsx";
+import { useAuth } from "../context/AuthContext.jsx";
 import { useClub } from "../hooks/useClub";
 import { useEvents } from "../hooks/useEvents";
 import { getErrorInfo } from "../services/errorMessages";
+import { canManageClub } from "../services/permissions";
 
 function ClubDetails() {
   const { id } = useParams();
+  const { user } = useAuth();
   const { club, loading, error, refetch } = useClub(id);
   const events = useEvents({ clubId: id });
 
@@ -54,6 +57,14 @@ function ClubDetails() {
       </header>
 
       <p className="details-description">{club.description}</p>
+
+      {canManageClub(user, club) && (
+        <div className="details-actions">
+          <Link to={`/clubs/${club.id}/edit`} className="details-btn ghost">
+            Edit club
+          </Link>
+        </div>
+      )}
 
       {club.contactEmail && (
         <p className="club-contact">

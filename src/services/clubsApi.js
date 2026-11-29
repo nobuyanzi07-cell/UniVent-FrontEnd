@@ -11,6 +11,7 @@ export function mapApiClub(c) {
     contactEmail: c.contact_email ?? null,
     logoUrl: c.logo_url ?? null,
     createdAt: c.created_at ?? null,
+    ownerId: c.owner_id ?? null,
   };
 }
 

@@ -1,4 +1,5 @@
 import { Route, Routes } from "react-router-dom";
+import ProtectedRoute from "../Components/ProtectedRoute.jsx";
 import Auth from "../Pages/Auth.jsx";
 import Browse from "../Pages/Browse.jsx";
 import ClubForm from "../Pages/ClubForm.jsx";
@@ -15,14 +16,19 @@ function AppRoutes() {
     <Routes>
       <Route path="/" element={<Browse />} />
       <Route path="/events/:id" element={<EventDetails />} />
-      <Route path="/events/:id/edit" element={<CreateEvent />} />
       <Route path="/clubs" element={<Clubs />} />
       <Route path="/clubs/:id" element={<ClubDetails />} />
-      <Route path="/saved" element={<SavedEvents />} />
-      <Route path="/create" element={<CreateEvent />} />
-      <Route path="/clubs/new" element={<ClubForm />} />
-      <Route path="/clubs/:id/edit" element={<ClubForm />} />
       <Route path="/auth" element={<Auth />} />
+
+      {/* These need a login */}
+      <Route element={<ProtectedRoute />}>
+        <Route path="/events/:id/edit" element={<CreateEvent />} />
+        <Route path="/create" element={<CreateEvent />} />
+        <Route path="/saved" element={<SavedEvents />} />
+        <Route path="/clubs/new" element={<ClubForm />} />
+        <Route path="/clubs/:id/edit" element={<ClubForm />} />
+      </Route>
+
       <Route path="*" element={<NotFound />} />
     </Routes>
   );

@@ -44,6 +44,8 @@ export function mapApiEvent(e) {
     clubName: e.club?.name ?? null,
     universityId: e.university_id ?? e.university?.id ?? null,
     universityName: e.university?.name ?? null,
+    createdBy: e.created_by ?? null,
+    clubOwnerId: e.club?.owner_id ?? null,
   };
 }
 
