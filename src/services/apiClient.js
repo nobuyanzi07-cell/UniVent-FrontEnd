@@ -3,9 +3,30 @@
 // VITE_API_URL  API origin for production, e.g. https://univent-api.onrender.com
 //               Leave empty locally: requests go to /api and Vite proxies them.
 // VITE_USE_MOCK "true" uses the built-in mock events instead of the API.
+//
+// The login token lives in localStorage and is sent as `Authorization: Bearer <token>`.
+
+const TOKEN_KEY = 'univent.token';
 
 export function isMockMode() {
   return import.meta.env.VITE_USE_MOCK === 'true';
+}
+
+export function getToken() {
+  try {
+    return window.localStorage.getItem(TOKEN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setToken(token) {
+  try {
+    if (token) window.localStorage.setItem(TOKEN_KEY, token);
+    else window.localStorage.removeItem(TOKEN_KEY);
+  } catch {
+    // Storage can be blocked (private mode); the user just has to log in again.
+  }
 }
 
 function buildUrl(path, params = {}) {
@@ -46,11 +67,16 @@ function toError(res, data) {
 }
 
 export async function apiRequest(path, { method = 'GET', params, body } = {}) {
+  const token = getToken();
+  const headers = {};
+  if (body) headers['Content-Type'] = 'application/json';
+  if (token) headers.Authorization = `Bearer ${token}`;
+
   let res;
   try {
     res = await fetch(buildUrl(path, params), {
       method,
-      headers: body ? { 'Content-Type': 'application/json' } : undefined,
+      headers: Object.keys(headers).length ? headers : undefined,
       body: body ? JSON.stringify(body) : undefined,
     });
   } catch {
@@ -69,6 +95,13 @@ export async function apiRequest(path, { method = 'GET', params, body } = {}) {
     data = null;
   }
 
-  if (!res.ok) throw toError(res, data);
+  if (!res.ok) {
+    // A token was sent and the API rejected it: the session is over.
+    if (res.status === 401 && token) {
+      setToken(null);
+      window.dispatchEvent(new Event('univent:session-expired'));
+    }
+    throw toError(res, data);
+  }
   return data;
 }

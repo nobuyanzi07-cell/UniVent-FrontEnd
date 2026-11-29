@@ -524,3 +524,28 @@ html { scroll-behavior: smooth; }
 .delete-confirm { margin-top: 20px; padding: 16px 20px; border: 1px solid #e6b8b4; border-radius: 12px; background: #fdf3f2; }
 .delete-confirm p { margin: 0 0 12px; font-weight: 700; }
 .delete-confirm .delete-error { margin: 12px 0 0; color: #b3261e; font-weight: 600; }
+/* ---- auth feedback ---- */
+.auth-error {
+  color: #b42318;
+  background: #fef3f2;
+  border: 1px solid #fecdca;
+  border-radius: 8px;
+  padding: 0.6rem 0.8rem;
+  margin: 0 0 1rem;
+}
+.auth-field-error {
+  color: #b42318;
+  font-size: 0.85rem;
+  margin: 0.25rem 0 0;
+}
+.auth-submit:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.nav-user {
+  font-weight: 600;
+}
+button.nav-action {
+  font: inherit;
+  cursor: pointer;
+}
